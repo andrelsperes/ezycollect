@@ -1,0 +1,324 @@
+openapi: 3.1.0
+info:
+  title: ezycollect Payments API
+  description: Tokenized payments and resilient webhook delivery.
+  contact:
+    name: Andre Peres
+    email: andreluis.peres@gmail.com
+  version: 0.0.1
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+paths:
+  /webhooks/{id}:
+    get:
+      tags:
+      - webhook-controller
+      summary: Get webhook by id
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Webhook found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/WebhookResponse"
+        "404":
+          description: Webhook not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/WebhookResponse"
+    put:
+      tags:
+      - webhook-controller
+      summary: Update webhook
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/WebhookResponse"
+    delete:
+      tags:
+      - webhook-controller
+      summary: Delete webhook (soft delete)
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Webhook deleted
+        "404":
+          description: Webhook not found
+  /webhooks:
+    get:
+      tags:
+      - webhook-controller
+      summary: List webhooks (active only)
+      operationId: list
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/WebhookPage"
+    post:
+      tags:
+      - webhook-controller
+      summary: Register a webhook
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookRequest"
+        required: true
+      responses:
+        "201":
+          description: Webhook created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/WebhookResponse"
+        "400":
+          description: Validation failed or unknown event
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/WebhookResponse"
+  /payments:
+    post:
+      tags:
+      - payment-controller
+      summary: Create a payment
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentRequest"
+        required: true
+      responses:
+        "201":
+          description: Payment created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+              example:
+                id: 01913f7a-1e62-7b4c-9a01-77b9d2a9d8aa
+                firstName: Andre
+                lastName: Peres
+                zipCode: 01310-100
+                cardLast4: "1111"
+                status: SUCCESS
+                createdAt: 2026-05-10T14:23:45Z
+        "400":
+          description: Validation failed
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+        "422":
+          description: Gateway declined the card
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+  /payments/{id}:
+    get:
+      tags:
+      - payment-controller
+      summary: Get a payment by id
+      operationId: get_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Payment found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+        "404":
+          description: Payment not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+components:
+  schemas:
+    WebhookRequest:
+      type: object
+      properties:
+        url:
+          type: string
+          example: https://example.com/hooks/payment
+          maxLength: 2048
+          minLength: 0
+          pattern: ^https?://.+
+        events:
+          type: array
+          example:
+          - payment.created
+          items:
+            type: string
+            minLength: 1
+          minItems: 1
+      required:
+      - events
+      - url
+    WebhookResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 01913f7b-c3d4-7a99-8e1f-2c8d51d9a0bb
+        url:
+          type: string
+          example: https://example.com/hooks/payment
+        events:
+          type: array
+          example:
+          - payment.created
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+          example: 2026-05-10T14:25:00Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2026-05-10T14:25:00Z
+    CreatePaymentRequest:
+      type: object
+      properties:
+        firstName:
+          type: string
+          example: Andre
+          maxLength: 100
+          minLength: 0
+        lastName:
+          type: string
+          example: Peres
+          maxLength: 100
+          minLength: 0
+        zipCode:
+          type: string
+          example: 01310-100
+          maxLength: 20
+          minLength: 0
+        cardNumber:
+          type: string
+          example: "4111111111111111"
+          minLength: 1
+          pattern: "\\d{13,19}"
+          writeOnly: true
+      required:
+      - cardNumber
+      - firstName
+      - lastName
+      - zipCode
+    PaymentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 01913f7a-1e62-7b4c-9a01-77b9d2a9d8aa
+        firstName:
+          type: string
+          example: Andre
+        lastName:
+          type: string
+          example: Peres
+        zipCode:
+          type: string
+          example: 01310-100
+        cardLast4:
+          type: string
+          example: "1111"
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - FAILED
+          example: SUCCESS
+        createdAt:
+          type: string
+          format: date-time
+          example: 2026-05-10T14:23:45Z
+    WebhookPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookResponse"
+        page:
+          type: integer
+          format: int32
+          example: 0
+        size:
+          type: integer
+          format: int32
+          example: 20
+        totalElements:
+          type: integer
+          format: int64
+          example: 1
+        totalPages:
+          type: integer
+          format: int32
+          example: 1

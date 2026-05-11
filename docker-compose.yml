@@ -1,0 +1,12 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ezycollect-postgres
+    environment:
+      POSTGRES_DB: ezycollect
+      POSTGRES_USER: ezycollect
+      POSTGRES_PASSWORD: ezycollect
+    ports: ["5432:5432"]
+    volumes: ["ezycollect-pgdata:/var/lib/postgresql/data"]
+volumes:
+  ezycollect-pgdata: {}
